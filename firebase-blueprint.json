@@ -1,0 +1,176 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile, currency, lives, boosters, daily reward streak, and audio preferences for Fruity Crash.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning player (immutable)."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the orchard profile header (1-60 chars)."
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Current gold coin balance (0-10000000)."
+        },
+        "lives": {
+          "type": "integer",
+          "description": "Current hearts/lives count (0-5)."
+        },
+        "lastLifeLostAtMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds when the most recent life regeneration timer started."
+        },
+        "unlockedLevel": {
+          "type": "integer",
+          "description": "Highest unlocked level number (1-30)."
+        },
+        "totalStars": {
+          "type": "integer",
+          "description": "Total stars earned across all levels (0-90)."
+        },
+        "totalScore": {
+          "type": "integer",
+          "description": "Cumulative best score across completed levels (0-100000000)."
+        },
+        "hammerCount": {
+          "type": "integer",
+          "description": "Inventory count for Lollipop Smash booster (0-999)."
+        },
+        "shuffleCount": {
+          "type": "integer",
+          "description": "Inventory count for Fruit Shuffle booster (0-999)."
+        },
+        "bombBoosterCount": {
+          "type": "integer",
+          "description": "Inventory count for Juice Bomb booster (0-999)."
+        },
+        "colorBombCount": {
+          "type": "integer",
+          "description": "Inventory count for Disco Berry booster (0-999)."
+        },
+        "extraMovesCount": {
+          "type": "integer",
+          "description": "Inventory count for +5 Moves booster (0-999)."
+        },
+        "dailyStreak": {
+          "type": "integer",
+          "description": "Consecutive daily reward claim streak (0-365)."
+        },
+        "lastDailyClaimDay": {
+          "type": "integer",
+          "description": "UTC epoch day when the last daily reward was claimed (0 if never claimed)."
+        },
+        "sfxEnabled": {
+          "type": "boolean",
+          "description": "Whether fruit pop and booster sound effects are enabled."
+        },
+        "musicEnabled": {
+          "type": "boolean",
+          "description": "Whether background orchard music is enabled."
+        },
+        "hapticsEnabled": {
+          "type": "boolean",
+          "description": "Whether vibration feedback on matches and blasts is enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation (clients must submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update (clients must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "coins",
+        "lives",
+        "lastLifeLostAtMs",
+        "unlockedLevel",
+        "totalStars",
+        "totalScore",
+        "hammerCount",
+        "shuffleCount",
+        "bombBoosterCount",
+        "colorBombCount",
+        "extraMovesCount",
+        "dailyStreak",
+        "lastDailyClaimDay",
+        "sfxEnabled",
+        "musicEnabled",
+        "hapticsEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LevelProgress": {
+      "title": "LevelProgress",
+      "description": "Per-level completion status, star rating, and best score for a player.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning player (immutable)."
+        },
+        "levelNumber": {
+          "type": "integer",
+          "description": "Level number between 1 and 30 (immutable)."
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Best achieved score on this level (0-10000000)."
+        },
+        "stars": {
+          "type": "integer",
+          "description": "Highest stars earned on this level (0-3)."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the player has completed this level at least once."
+        },
+        "plays": {
+          "type": "integer",
+          "description": "Total number of completed or attempted runs on this level (0-1000000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of first record creation (clients must submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (clients must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "levelNumber",
+        "bestScore",
+        "stars",
+        "completed",
+        "plays",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Stores each authenticated player's Fruity Crash profile, economy, boosters, daily reward state, and preferences."
+    },
+    "/users/{userId}/levels/{levelId}": {
+      "schema": { "$ref": "#/entities/LevelProgress" },
+      "description": "Stores each authenticated player's best score, stars, and completion state for each level."
+    }
+  }
+}

@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared hardened helpers ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidUserProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.coins is int && data.coins >= 0 && data.coins <= 10000000 &&
+             data.lives is int && data.lives >= 0 && data.lives <= 5 &&
+             data.lastLifeLostAtMs is int && data.lastLifeLostAtMs >= 0 &&
+             data.unlockedLevel is int && data.unlockedLevel >= 1 && data.unlockedLevel <= 30 &&
+             data.totalStars is int && data.totalStars >= 0 && data.totalStars <= 90 &&
+             data.totalScore is int && data.totalScore >= 0 && data.totalScore <= 100000000 &&
+             data.hammerCount is int && data.hammerCount >= 0 && data.hammerCount <= 999 &&
+             data.shuffleCount is int && data.shuffleCount >= 0 && data.shuffleCount <= 999 &&
+             data.bombBoosterCount is int && data.bombBoosterCount >= 0 && data.bombBoosterCount <= 999 &&
+             data.colorBombCount is int && data.colorBombCount >= 0 && data.colorBombCount <= 999 &&
+             data.extraMovesCount is int && data.extraMovesCount >= 0 && data.extraMovesCount <= 999 &&
+             data.dailyStreak is int && data.dailyStreak >= 0 && data.dailyStreak <= 365 &&
+             data.lastDailyClaimDay is int && data.lastDailyClaimDay >= 0 &&
+             data.sfxEnabled is bool &&
+             data.musicEnabled is bool &&
+             data.hapticsEnabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLevelProgress(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.levelNumber is int && data.levelNumber >= 1 && data.levelNumber <= 30 &&
+             data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 10000000 &&
+             data.stars is int && data.stars >= 0 && data.stars <= 3 &&
+             data.completed is bool &&
+             data.plays is int && data.plays >= 0 && data.plays <= 1000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // ---- User Profile Document ----
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'coins', 'lives', 'lastLifeLostAtMs',
+                         'unlockedLevel', 'totalStars', 'totalScore',
+                         'hammerCount', 'shuffleCount', 'bombBoosterCount',
+                         'colorBombCount', 'extraMovesCount',
+                         'dailyStreak', 'lastDailyClaimDay',
+                         'sfxEnabled', 'musicEnabled', 'hapticsEnabled',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'coins', 'lives', 'lastLifeLostAtMs',
+                         'unlockedLevel', 'totalStars', 'totalScore',
+                         'hammerCount', 'shuffleCount', 'bombBoosterCount',
+                         'colorBombCount', 'extraMovesCount',
+                         'dailyStreak', 'lastDailyClaimDay',
+                         'sfxEnabled', 'musicEnabled', 'hapticsEnabled',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'coins', 'lives', 'lastLifeLostAtMs',
+                         'unlockedLevel', 'totalStars', 'totalScore',
+                         'hammerCount', 'shuffleCount', 'bombBoosterCount',
+                         'colorBombCount', 'extraMovesCount',
+                         'dailyStreak', 'lastDailyClaimDay',
+                         'sfxEnabled', 'musicEnabled', 'hapticsEnabled',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'coins', 'lives', 'lastLifeLostAtMs',
+                         'unlockedLevel', 'totalStars', 'totalScore',
+                         'hammerCount', 'shuffleCount', 'bombBoosterCount',
+                         'colorBombCount', 'extraMovesCount',
+                         'dailyStreak', 'lastDailyClaimDay',
+                         'sfxEnabled', 'musicEnabled', 'hapticsEnabled',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // ---- Per-Level Progress Subcollection ----
+      match /levels/{levelId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(levelId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(levelId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'levelNumber', 'bestScore', 'stars',
+                           'completed', 'plays', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'levelNumber', 'bestScore', 'stars',
+                           'completed', 'plays', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidLevelProgress(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(levelId) &&
+                         isValidLevelProgress(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().levelNumber == existing().levelNumber &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().keys().hasOnly([
+                           'userId', 'levelNumber', 'bestScore', 'stars',
+                           'completed', 'plays', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'bestScore', 'stars', 'completed', 'plays', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(levelId);
+      }
+    }
+  }
+}
